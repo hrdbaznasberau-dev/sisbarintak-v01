@@ -19,11 +19,12 @@ const Simpan = {
   taruh(k, v) { try { localStorage.setItem(AWALAN + k, JSON.stringify(v)); } catch { /* penuh atau diblokir: aplikasi tetap jalan tanpa cache */ } },
   hapus(k) { try { localStorage.removeItem(AWALAN + k); } catch { /* diblokir */ } },
   // Isian survei yang belum terkirim ('kerja:') tidak ikut dihapus, supaya sesi yang habis di lapangan tidak menghilangkan pekerjaan.
-  bersihkan() { try { Object.keys(localStorage).filter(k => k.startsWith(AWALAN) && k !== AWALAN + 'idTerakhir' && !k.startsWith(AWALAN + 'kerja:')).forEach(k => localStorage.removeItem(k)); } catch { /* diblokir */ } }
+  // Logo juga tetap ada karena dipakai halaman masuk dan bukan data pribadi.
+  bersihkan() { try { Object.keys(localStorage).filter(k => k.startsWith(AWALAN) && k !== AWALAN + 'idTerakhir' && k !== AWALAN + 'logo' && !k.startsWith(AWALAN + 'kerja:')).forEach(k => localStorage.removeItem(k)); } catch { /* diblokir */ } }
 };
 
 // ---------- Keadaan aplikasi ----------
-const S = { token: Simpan.ambil('token') || '', boot: Simpan.ambil('boot'), bootPada: 0 };
+const S = { token: Simpan.ambil('token') || '', boot: Simpan.ambil('boot'), bootPada: 0, logo: Simpan.ambil('logo') };
 const punyaIzin = i => !!S.boot && S.boot.izin.includes(i);
 const namaPeran = kode => (S.boot?.peran.find(p => p.kode === kode) || {}).nama || kode;
 function mulaiSesi(d) {
@@ -33,13 +34,14 @@ function mulaiSesi(d) {
   Simpan.taruh('idTerakhir', d.boot.akun.id);
   terapkanBoot(d.boot);
 }
-function terapkanBoot(b) { S.boot = b; S.bootPada = Date.now(); Simpan.taruh('boot', b); }
+function terapkanBoot(b) { S.boot = b; S.bootPada = Date.now(); Simpan.taruh('boot', b); segarkanLogo(b.app.logo || ''); }
 function akhiriSesi(pesan) {
   S.token = ''; S.boot = null;
   Simpan.bersihkan();
   document.querySelectorAll('dialog').forEach(d => d.close());
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   gambar();
+  segarkanLogo();
   if (pesan) toast(pesan, 'info');
 }
 
@@ -83,6 +85,26 @@ async function api(action, data = {}, { tulis = false, lama = false } = {}) {
   }
   if (r.code === 'WAJIB_GANTI' && S.boot && !S.boot.akun.wajibGanti) { S.boot.akun.wajibGanti = true; gambar(); }
   return r;
+}
+
+// ---------- Logo lembaga ----------
+let urutLogo = 0;
+/** Mengambil gambar logo hanya bila versinya berbeda. Tanpa versi (halaman masuk), server yang membandingkan. */
+async function segarkanLogo(versi) {
+  const punya = S.logo?.versi || '';
+  if (versi === punya) return;
+  if (versi === '') return pakaiLogo(null);
+  const giliran = ++urutLogo, r = await api('logo.ambil', { versi: punya });
+  if (r.success && !r.data.sama && giliran === urutLogo) pakaiLogo(r.data);
+}
+/** Menyimpan logo di perangkat lalu mengganti yang sedang tampil. Isian yang sedang diketik tidak disentuh. */
+function pakaiLogo(d) {
+  urutLogo++;                                          // jawaban lama yang masih di jalan diabaikan
+  S.logo = d?.versi ? { versi: d.versi, nama: d.nama, gambar: d.gambar } : null;
+  if (S.logo) Simpan.taruh('logo', S.logo); else Simpan.hapus('logo');
+  const masuk = $('[data-merek-masuk]');
+  if (masuk) masuk.innerHTML = merekMasuk(); else if ($('#isi')) gambar(true);
+  document.querySelectorAll('[data-kop]').forEach(k => { k.outerHTML = kopLaporan(); });
 }
 
 /**

@@ -1,7 +1,10 @@
 /* SISBARINTAK - halaman.js: semua layar dan navigasi. */
 'use strict';
 
-const merek = (kelas = 'h-11 w-11') => `<span class="${kelas} grid shrink-0 place-items-center rounded-kontrol bg-gradient-to-br from-zamrud to-zamrud-hutan text-white shadow-lembut">${ikon('hand-heart', 'h-3/5 w-3/5')}</span>`;
+/** kelasLogo: tinggi dan lebar maksimal logo lembaga. Lebarnya mengikuti gambar, jadi logo melebar tidak gepeng atau terpotong. */
+const merek = (kelas = 'h-11 w-11', kelasLogo = 'h-14 max-w-full bg-white p-1.5', logo = S.logo) => logo ? `<img class="${kelasLogo} w-auto shrink-0 rounded-kontrol object-contain" src="${esc(logo.gambar)}" alt="Logo lembaga">` : `<span class="${kelas} grid shrink-0 place-items-center rounded-kontrol bg-gradient-to-br from-zamrud to-zamrud-hutan text-white shadow-lembut">${ikon('hand-heart', 'h-3/5 w-3/5')}</span>`;
+const merekMasuk = () => merek('h-16 w-16', 'h-20 max-w-full');
+const merekSamping = logo => `<div class="mb-6 flex flex-wrap items-center gap-3 px-1">${merek(undefined, undefined, logo)}<div><p class="font-judul font-bold leading-5">SISBARINTAK</p><p class="text-xs text-emerald-100">BAZNAS Berau</p></div></div>`;
 
 // ============================================================
 // NAVIGASI
@@ -27,7 +30,7 @@ const HALAMAN = {
   akun: { nama: 'Akun', ikon: 'users', izin: 'akun.kelola', buka: halamanAkun, lencana: () => S.boot.dasbor.akun?.menunggu },
   ajukan: { nama: 'Ajukan akun', ikon: 'user-plus', izin: 'akun.ajukan', buka: halamanAjukan },
   'hak-akses': { nama: 'Hak akses', ikon: 'shield-check', izin: 'peran.kelola', buka: halamanHakAkses },
-  pengaturan: { nama: 'Pengaturan', ikon: 'settings', izin: ['program.kelola', 'tugas.kelola', 'wa.kelola', 'ai.kelola'], buka: halamanPengaturan },
+  pengaturan: { nama: 'Pengaturan', ikon: 'settings', izin: ['program.kelola', 'tugas.kelola', 'wa.kelola', 'ai.kelola', 'tampilan.kelola'], buka: halamanPengaturan },
   profil: { nama: 'Profil', ikon: 'circle-user', buka: halamanProfil }
 };
 /** Menu bawah di HP paling banyak lima. Bila lebih, empat yang paling sering dipakai ditambah tombol Lainnya. */
@@ -52,20 +55,22 @@ function gambar(latar) {
   const akar = $('#akar');
   if (!S.token || !S.boot || S.boot.akun.sampai < Date.now()) { akar.dataset.kerangka = 'masuk'; return layarMasuk(akar); }
   if (S.boot.akun.wajibGanti) { akar.dataset.kerangka = 'ganti'; return layarWajibGanti(akar); }
-  const a = S.boot.akun, kini = halamanAktif(), sidik = JSON.stringify([a.id, a.nama, a.peran, S.boot.izin, !!S.boot.app.contoh]);
+  const a = S.boot.akun, kini = halamanAktif(), dasar = JSON.stringify([a.id, a.nama, a.peran, S.boot.izin, !!S.boot.app.contoh]) + '|', sidik = dasar + (S.logo?.versi || '');
   if (akar.dataset.kerangka !== sidik) {
+    // Bila hanya logonya yang berganti, isi halaman dipindah utuh ke kerangka baru supaya formulir yang sedang diisi tidak hilang.
+    const isiLama = latar === true && (akar.dataset.kerangka || '').startsWith(dasar) ? $('#isi') : null, fokus = isiLama?.contains(document.activeElement) ? document.activeElement : null;
     akar.dataset.kerangka = sidik;
     const menu = menuAda(), bawah = menuHp(menu), kelasHp = 'relative flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-kontrol text-[11px] font-medium text-redup aria-[current=page]:bg-mint aria-[current=page]:font-semibold aria-[current=page]:text-zamrud-hutan';
     akar.innerHTML = `
     <aside class="fixed inset-y-0 left-0 z-20 hidden w-60 flex-col bg-gradient-to-b from-zamrud-hutan to-zamrud-malam p-4 text-white md:flex">
-      <div class="mb-6 flex items-center gap-3 px-1">${merek()}<div><p class="font-judul font-bold leading-5">SISBARINTAK</p><p class="text-xs text-emerald-100">BAZNAS Berau</p></div></div>
+      ${merekSamping()}
       <nav class="-mr-2 min-h-0 flex-1 space-y-0.5 overflow-y-auto pr-2 [scrollbar-color:rgba(255,255,255,.3)_transparent] [scrollbar-width:thin]" aria-label="Menu utama">${menu.map(k => `<a class="nav" href="#/${k}" data-menu="${k}">${ikon(HALAMAN[k].ikon)}<span class="flex-1">${HALAMAN[k].nama}</span><span data-lencana="${k}"></span></a>`).join('')}</nav>
       <div class="border-t border-white/15 pt-3"><button type="button" class="nav w-full" data-aksi="keluar">${ikon('log-out')}Keluar</button></div>
     </aside>
     <div class="md:pl-60">
       <header class="sticky top-0 z-10 border-b border-white/70 bg-white/75 pt-[env(safe-area-inset-top)] backdrop-blur-lg">
         <div class="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 md:px-8">
-          <span class="md:hidden">${merek('h-10 w-10')}</span>
+          <span class="md:hidden">${merek('h-10 w-10', 'h-10 max-w-[7rem]')}</span>
           <div class="min-w-0 flex-1"><p class="truncate font-judul font-semibold">Halo, ${esc(a.nama)}</p><p class="truncate text-xs text-redup">${esc(a.namaPeran)}</p></div>
           <button type="button" class="relative grid h-11 w-11 shrink-0 place-items-center rounded-full border border-garis bg-white/80 text-zamrud-hutan" data-aksi="notifikasi" aria-label="Notifikasi">${ikon('bell')}<span id="lencanaNotif"></span></button>
           <a href="#/profil" class="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-zamrud-tua to-zamrud-hutan font-judul text-sm font-bold text-white" aria-label="Buka profil">${inisial(a.nama)}</a>
@@ -78,6 +83,7 @@ function gambar(latar) {
     <nav class="fixed inset-x-3 bottom-[calc(12px+env(safe-area-inset-bottom))] z-20 flex rounded-kartu border border-white/70 bg-white/90 p-1.5 shadow-angkat backdrop-blur-lg md:hidden" aria-label="Menu bawah">
       ${bawah.map(k => `<a href="#/${k}" data-menu="${k}" class="${kelasHp}">${ikon(HALAMAN[k].ikon)}<span class="max-w-full truncate">${HALAMAN[k].pendek || HALAMAN[k].nama}</span><span class="absolute right-[18%] top-0.5" data-lencana="${k}"></span></a>`).join('')}${bawah.length < menu.length ? `<button type="button" class="${kelasHp}" data-aksi="menuLain" id="menuLain">${ikon('layout-grid')}<span>Lainnya</span><span class="absolute right-[18%] top-0.5" data-lencana-lain></span></button>` : ''}
     </nav>`;
+    if (isiLama) { $('#isi').replaceWith(isiLama); fokus?.focus({ preventScroll: true }); }
   }
   document.querySelectorAll('[data-menu]').forEach(m => m.dataset.menu === kini ? m.setAttribute('aria-current', 'page') : m.removeAttribute('aria-current'));
   document.querySelectorAll('[data-lencana]').forEach(l => { const n = HALAMAN[l.dataset.lencana].lencana?.(); l.innerHTML = lencanaMenu(n); });
@@ -92,7 +98,7 @@ async function segarkanBoot(paksa) {
   if (!S.token || (!paksa && Date.now() - S.bootPada < 30000)) return;
   const token = S.token, r = await api('boot');
   if (!r.success || token !== S.token) return;
-  const beda = JSON.stringify({ ...r.data, app: !!r.data.app.contoh }) !== JSON.stringify({ ...S.boot, app: !!S.boot.app.contoh });
+  const ringkas = b => JSON.stringify({ ...b, app: [!!b.app.contoh, b.app.logo || ''] }), beda = ringkas(r.data) !== ringkas(S.boot);
   terapkanBoot(r.data);
   if (beda) gambar(true);
 }
@@ -108,7 +114,7 @@ function layarMasuk(akar) {
   document.title = 'Masuk · SISBARINTAK';
   akar.innerHTML = layarTengah(`
     <section class="kaca p-6 md:p-8">
-      <div class="mb-6 flex flex-col items-center text-center">${merek('h-16 w-16')}<p class="mt-3 font-judul text-2xl font-bold tracking-tight">SISBARINTAK</p><p class="text-redup">Sistem Pelayanan &amp; Kinerja Amil</p></div>
+      <div class="mb-6 flex flex-col items-center text-center"><div class="flex max-w-full justify-center" data-merek-masuk>${merekMasuk()}</div><p class="mt-3 font-judul text-2xl font-bold tracking-tight">SISBARINTAK</p><p class="text-redup">Sistem Pelayanan &amp; Kinerja Amil</p></div>
       <form class="space-y-4" novalidate>
         <h1 class="!text-xl">Masuk</h1>
         ${window.GAS_URL ? '' : '<p class="galat">Backend belum tersambung. Isi GAS_URL di js/config.js dengan URL Web App Google Apps Script.</p>'}
@@ -150,7 +156,7 @@ const NAMA_AKSI = { MASUK: 'masuk', KELUAR: 'keluar', GAGAL_MASUK: 'gagal masuk 
   BUAT_AKUN: 'membuat akun', UBAH_AKUN: 'mengubah akun', AKTIFKAN_AKUN: 'mengaktifkan akun', NONAKTIFKAN_AKUN: 'menonaktifkan akun', RESET_SANDI: 'mereset sandi',
   AJUKAN_AKUN: 'mengajukan akun', SETUJUI_AKUN: 'menyetujui pengajuan', TOLAK_AKUN: 'menolak pengajuan', UBAH_HAK_AKSES: 'mengubah hak akses', PULIHKAN_AKUN: 'memulihkan akun',
   BUAT_PROGRAM: 'menambah program', UBAH_PROGRAM: 'mengubah program', UBAH_MUSTAHIQ: 'memperbarui data mustahiq', KIRIM_PENGAJUAN: 'mengirim pengajuan', UBAH_PENGAJUAN: 'mengubah pengajuan', HAPUS_DRAF: 'menghapus draf',
-  TAMBAH_BERKAS: 'menambah berkas', HAPUS_BERKAS: 'menghapus berkas', BUKA_BERKAS: 'membuka berkas', DISPOSISI: 'mendisposisikan', TOLAK_BERKAS: 'menolak berkas', UBAH_PENGATURAN_WA: 'mengubah pengaturan WhatsApp', KIRIM_ULANG_WA: 'mengirim ulang WhatsApp',
+  TAMBAH_BERKAS: 'menambah berkas', HAPUS_BERKAS: 'menghapus berkas', BUKA_BERKAS: 'membuka berkas', DISPOSISI: 'mendisposisikan', TOLAK_BERKAS: 'menolak berkas', UBAH_PENGATURAN_WA: 'mengubah pengaturan WhatsApp', UBAH_LOGO: 'mengganti logo', HAPUS_LOGO: 'mengembalikan logo bawaan', KIRIM_ULANG_WA: 'mengirim ulang WhatsApp',
   MULAI_SURVEI: 'memulai survei', SURVEI_DITOLAK: 'mencatat mustahiq tidak bersedia disurvei', SELESAI_SURVEI: 'menyelesaikan survei', TUGASKAN_SURVEI: 'menunjuk surveyor', ULANG_SURVEI: 'meminta survei diulang', KIRIM_PLENO: 'mengirim ke pleno', UNDUH_LAPORAN: 'mengunduh laporan survei',
   PLENO_DIBANTU: 'memutuskan dibantu', PLENO_DITOLAK: 'memutuskan ditolak', AMBIL_PPD: 'mengambil tugas PPD', LEPAS_PPD: 'melepas tugas PPD', SERAH_PPD: 'menyerahkan PPD ke Bidang 3', TERIMA_PPD: 'menerima PPD', CAIRKAN: 'menandai dicairkan',
   UBAH_JALUR: 'mengganti cara penyaluran', AMBIL_ANTAR: 'mengambil tugas antar', ANTAR_SELESAI: 'mengantar bantuan', AMBIL_SELESAI: 'menyerahkan bantuan di kantor',
@@ -431,5 +437,5 @@ addEventListener('storage', e => { if (e.key === AWALAN + 'token' && (Simpan.amb
 gambar();
 jalankanPantau();
 if (S.token) { catatJejak(); segarkanBoot(true); tampilkanPopup(); }
-else if (window.GAS_URL) fetch(window.GAS_URL, { mode: 'no-cors', credentials: 'omit' }).catch(() => {});   // membangunkan server selagi pengguna mengetik sandi
+else if (window.GAS_URL) segarkanLogo();   // sekaligus membangunkan server selagi pengguna mengetik sandi
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(e => console.warn('Mode offline tidak aktif:', e.message));

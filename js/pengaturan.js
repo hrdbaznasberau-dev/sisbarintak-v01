@@ -1,12 +1,12 @@
-/* SISBARINTAK - pengaturan.js: program bantuan, kategori tugas, hari kerja, dan WhatsApp. */
+/* SISBARINTAK - pengaturan.js: program bantuan, kategori tugas, hari kerja, WhatsApp, dan tampilan. */
 'use strict';
 
 const TAB_PENGATURAN = { kini: '' };
 function halamanPengaturan(el) {
-  const tab = [['program', 'Program', 'program.kelola'], ['tugas', 'Tugas', 'tugas.kelola'], ['wa', 'WhatsApp', 'wa.kelola'], ['ai', 'AI', 'ai.kelola']].filter(t => punyaIzin(t[2]));
+  const tab = [['program', 'Program', 'program.kelola'], ['tugas', 'Tugas', 'tugas.kelola'], ['wa', 'WhatsApp', 'wa.kelola'], ['ai', 'AI', 'ai.kelola'], ['tampilan', 'Tampilan', 'tampilan.kelola']].filter(t => punyaIzin(t[2]));
   if (!tab.some(t => t[0] === TAB_PENGATURAN.kini)) TAB_PENGATURAN.kini = tab[0][0];
-  el.innerHTML = `<h1 class="mb-5">Pengaturan</h1>${tab.length > 1 ? `<div class="mb-4 inline-flex rounded-2xl border border-white/70 bg-white/50 p-1" role="tablist">${tab.map(t => `<button type="button" class="tab" role="tab" data-aksi="tabPengaturan" data-tab="${t[0]}" aria-selected="${t[0] === TAB_PENGATURAN.kini}">${t[1]}</button>`).join('')}</div>` : ''}<div id="panel">${kerangka(3)}</div>`;
-  ({ wa: panelWa, tugas: panelTugas, ai: panelAi }[TAB_PENGATURAN.kini] || panelProgram)($('#panel', el));
+  el.innerHTML = `<h1 class="mb-5">Pengaturan</h1>${tab.length > 1 ? `<div class="mb-4 inline-flex max-w-full overflow-x-auto rounded-2xl border border-white/70 bg-white/50 p-1" role="tablist">${tab.map(t => `<button type="button" class="tab" role="tab" data-aksi="tabPengaturan" data-tab="${t[0]}" aria-selected="${t[0] === TAB_PENGATURAN.kini}">${t[1]}</button>`).join('')}</div>` : ''}<div id="panel">${kerangka(3)}</div>`;
+  ({ wa: panelWa, tugas: panelTugas, ai: panelAi, tampilan: panelTampilan }[TAB_PENGATURAN.kini] || panelProgram)($('#panel', el));
 }
 const sakelar = (nama, judul, ket, nyala) => `<label class="flex min-h-[56px] cursor-pointer items-center gap-4 py-2"><span class="flex-1"><b class="block font-semibold">${judul}</b><span class="text-[13px] text-redup">${ket}</span></span><input type="checkbox" role="switch" class="sakelar" name="${nama}" ${nyala ? 'checked' : ''}></label>`;
 
@@ -65,4 +65,89 @@ async function panelWa(el) {
     if (x) { toast(x.message, x.success ? 'sukses' : 'gagal'); antrean(); }
   });
   antrean();
+}
+
+// ============================================================
+// TAMPILAN: logo lembaga
+// ============================================================
+const LOGO_MAKS = 45000;                               // sama dengan backend/Tampilan.gs
+const muatGambar = url => new Promise((ya, gagal) => { const g = new Image(); g.onload = () => ya(g); g.onerror = gagal; g.src = url; });
+/**
+ * Mengecilkan logo sampai muat di satu sel Google Sheets. Hasilnya PNG supaya latar transparan tetap transparan.
+ * JPG hanya dipakai untuk gambar yang memang tanpa bagian transparan dan terlalu besar sebagai PNG.
+ * siapkanFile() di berkas.js tidak dipakai karena mengubah semua gambar menjadi JPG.
+ */
+async function siapkanLogo(f) {
+  const svg = f.type === 'image/svg+xml' || /\.svg$/i.test(f.name), rusak = `${f.name} tidak bisa dibaca. Pakai file PNG, JPG, atau SVG.`;
+  if (!svg && !['image/png', 'image/jpeg'].includes(f.type)) throw new Error('Pakai file PNG, JPG, atau SVG.');
+  if (f.size > 10 * 1048576) throw new Error(`${f.name} lebih dari 10 MB. Pakai file yang lebih kecil.`);
+  let isi = f;
+  if (svg) {
+    // SVG tanpa lebar dan tinggi tidak punya ukuran di sebagian browser, jadi ukurannya diambil dari viewBox.
+    const dok = new DOMParser().parseFromString(await f.text(), 'image/svg+xml'), akar = dok.documentElement;
+    if (akar.nodeName.replace(/^.*:/, '') !== 'svg') throw new Error(rusak);
+    const kotak = (akar.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
+    if (kotak.length === 4 && kotak[2] > 0 && kotak[3] > 0) { akar.setAttribute('width', kotak[2]); akar.setAttribute('height', kotak[3]); }
+    isi = new Blob([new XMLSerializer().serializeToString(dok)], { type: 'image/svg+xml' });
+  }
+  const url = URL.createObjectURL(isi);
+  try {
+    const g = await muatGambar(url).catch(() => null), sisi = g && Math.max(g.naturalWidth, g.naturalHeight);
+    if (!sisi) throw new Error(rusak);
+    const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
+    let jenis = 'image/png';
+    for (let maks = svg ? 800 : Math.min(800, sisi); ; maks *= 0.85) {
+      const k = maks / sisi;
+      c.width = Math.max(1, Math.round(g.naturalWidth * k)); c.height = Math.max(1, Math.round(g.naturalHeight * k));
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(g, 0, 0, c.width, c.height);
+      let hasil = c.toDataURL(jenis, 0.88);
+      if (jenis === 'image/png' && hasil.length > LOGO_MAKS && x.getImageData(0, 0, c.width, c.height).data.every((v, i) => i % 4 !== 3 || v === 255)) { jenis = 'image/jpeg'; hasil = c.toDataURL(jenis, 0.88); }
+      if (hasil.slice(hasil.indexOf(',') + 1).length <= LOGO_MAKS) return hasil;
+      if (maks < 60) throw new Error('Logo ini tidak bisa dikecilkan. Pakai gambar lain.');
+    }
+  } finally { URL.revokeObjectURL(url); }
+}
+
+async function panelTampilan(el) {
+  await segarkanLogo();                                // bisa saja baru diganti dari perangkat lain
+  if (!el.isConnected) return;
+  let baru = '';
+  el.innerHTML = `<form class="kaca max-w-3xl space-y-4 p-5" novalidate><div><h2>Logo lembaga</h2><p class="mt-1 text-redup">Tampil di halaman masuk, menu, dan kop laporan survei.</p></div>${kotakGalat}
+    <div class="grid gap-3 sm:grid-cols-[208px_1fr]" id="pratinjauLogo"></div>
+    <div><label class="tombol garis cursor-pointer focus-within:outline focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-zamrud">${ikon('upload')}Pilih gambar<input type="file" class="sr-only" id="fileLogo" accept="image/png,image/jpeg,image/svg+xml,.svg"></label><p class="bantu">PNG, JPG, atau SVG. Paling bagus PNG atau SVG berlatar transparan.</p></div>
+    ${sakelar('berisiNama', 'Logo sudah memuat nama lembaga', 'Bila nyala, kop laporan hanya menampilkan logo tanpa teks BAZNAS', S.logo?.nama)}
+    <div class="flex flex-wrap gap-2"><button class="tombol utama" type="submit">Simpan</button>${S.logo ? `<button type="button" class="tombol merah" id="logoBawaan">${ikon('rotate-ccw')}Kembalikan ke bawaan</button>` : ''}</div></form>`;
+  const form = $('form', el), saklar = form.elements.berisiNama, galat = $('[data-galat]', form);
+  const lukis = () => {
+    const l = baru || S.logo ? { gambar: baru || S.logo.gambar, nama: saklar.checked } : null;
+    $('#pratinjauLogo', el).innerHTML = `<figure><figcaption class="label">Menu samping</figcaption><div class="flow-root rounded-kontrol bg-gradient-to-b from-zamrud-hutan to-zamrud-malam px-3 pt-4 text-white">${merekSamping(l)}</div></figure><figure class="min-w-0"><figcaption class="label">Kop laporan</figcaption><div class="rounded-kontrol border border-garis bg-white p-4">${kopLaporan(l).replace(' data-kop', '')}</div></figure>`;
+    $('[type=submit]', form).disabled = !l;
+  };
+  lukis();
+  saklar.addEventListener('change', lukis);
+  $('#fileLogo', el).addEventListener('change', async e => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    galat.hidden = true;
+    try { baru = await siapkanLogo(f); if (el.isConnected) lukis(); } catch (z) { galat.textContent = z.message; galat.hidden = false; }
+  });
+  const selesai = async (r, logo) => {
+    toast(r.message);
+    if (!S.boot) return;
+    S.boot.app.logo = r.data.versi; Simpan.taruh('boot', S.boot);
+    if (logo) pakaiLogo({ versi: r.data.versi, ...logo }); else await segarkanLogo(r.data.versi);
+    if (el.isConnected) panelTampilan(el);
+  };
+  pasangForm(form, 'Menyimpan...', async v => {
+    const nama = !!v.berisiNama, gambarBaru = baru, r = await api('logo.simpan', { isi: gambarBaru.slice(gambarBaru.indexOf(',') + 1), nama }, { tulis: true });
+    return { ...r, logo: gambarBaru && { nama, gambar: gambarBaru } };
+  }, r => selesai(r, r.logo));
+  $('#logoBawaan', el)?.addEventListener('click', async e => {
+    const b = e.currentTarget;
+    if (!await tanya('Kembalikan logo bawaan?', 'Logo yang sekarang dihapus dari semua perangkat dan dari kop laporan.', 'Kembalikan', true)) return;
+    const r = await sibuk(b, 'Memproses...', () => api('logo.hapus', {}, { tulis: true }));
+    if (r?.success) selesai(r); else if (r) toast(r.message, 'gagal');
+  });
 }
