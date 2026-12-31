@@ -68,7 +68,7 @@ async function panelWa(el) {
 }
 
 // ============================================================
-// TAMPILAN: logo lembaga
+// TAMPILAN: logo lembaga dan favicon
 // ============================================================
 const LOGO_MAKS = 45000;                               // sama dengan backend/Tampilan.gs
 const muatGambar = url => new Promise((ya, gagal) => { const g = new Image(); g.onload = () => ya(g); g.onerror = gagal; g.src = url; });
@@ -112,8 +112,14 @@ async function siapkanLogo(f) {
 async function panelTampilan(el) {
   await segarkanLogo();                                // bisa saja baru diganti dari perangkat lain
   if (!el.isConnected) return;
+  el.innerHTML = '<div class="max-w-3xl space-y-5"><div></div><div></div></div>';
+  const [logo, favicon] = el.firstElementChild.children;
+  panelLogo(logo);
+  panelFavicon(favicon);
+}
+function panelLogo(el) {
   let baru = '';
-  el.innerHTML = `<form class="kaca max-w-3xl space-y-4 p-5" novalidate><div><h2>Logo lembaga</h2><p class="mt-1 text-redup">Tampil di halaman masuk, menu, dan kop laporan survei.</p></div>${kotakGalat}
+  el.innerHTML = `<form class="kaca space-y-4 p-5" novalidate><div><h2>Logo lembaga</h2><p class="mt-1 text-redup">Tampil di halaman masuk, menu, dan kop laporan survei.</p></div>${kotakGalat}
     <div class="grid gap-3 sm:grid-cols-[208px_1fr]" id="pratinjauLogo"></div>
     <div><label class="tombol garis cursor-pointer focus-within:outline focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-zamrud">${ikon('upload')}Pilih gambar<input type="file" class="sr-only" id="fileLogo" accept="image/png,image/jpeg,image/svg+xml,.svg"></label><p class="bantu">PNG, JPG, atau SVG. Paling bagus PNG atau SVG berlatar transparan.</p></div>
     ${sakelar('berisiNama', 'Logo sudah memuat nama lembaga', 'Bila nyala, kop laporan hanya menampilkan logo tanpa teks BAZNAS', S.logo?.nama)}
@@ -137,8 +143,8 @@ async function panelTampilan(el) {
     toast(r.message);
     if (!S.boot) return;
     S.boot.app.logo = r.data.versi; Simpan.taruh('boot', S.boot);
-    if (logo) pakaiLogo({ versi: r.data.versi, ...logo }); else await segarkanLogo(r.data.versi);
-    if (el.isConnected) panelTampilan(el);
+    if (logo) pakaiLogo({ versi: r.data.versi, ...logo }); else await segarkanLogo(r.data.versi, S.boot.app.favicon || '');
+    if (el.isConnected) panelLogo(el);
   };
   pasangForm(form, 'Menyimpan...', async v => {
     const nama = !!v.berisiNama, gambarBaru = baru, r = await api('logo.simpan', { isi: gambarBaru.slice(gambarBaru.indexOf(',') + 1), nama }, { tulis: true });
@@ -148,6 +154,74 @@ async function panelTampilan(el) {
     const b = e.currentTarget;
     if (!await tanya('Kembalikan logo bawaan?', 'Logo yang sekarang dihapus dari semua perangkat dan dari kop laporan.', 'Kembalikan', true)) return;
     const r = await sibuk(b, 'Memproses...', () => api('logo.hapus', {}, { tulis: true }));
+    if (r?.success) selesai(r); else if (r) toast(r.message, 'gagal');
+  });
+}
+
+// ---------- Favicon ----------
+const FAVICON_MAKS = 15000, FAVICON_SISI = 64;         // sama dengan backend/Tampilan.gs
+/** PNG persegi dengan transparansi. Gambar yang terlalu ramai dikurangi jumlah warnanya sampai muat, ukurannya tetap. */
+function potongFavicon(lukis) {
+  const c = document.createElement('canvas');
+  c.width = c.height = FAVICON_SISI;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  lukis(c);
+  const asli = x.getImageData(0, 0, FAVICON_SISI, FAVICON_SISI);
+  for (let tingkat = 255; tingkat >= 3; tingkat = tingkat >> 1) {
+    if (tingkat < 255) x.putImageData(new ImageData(asli.data.map(v => Math.round(Math.round(v / 255 * tingkat) / tingkat * 255)), FAVICON_SISI), 0, 0);
+    const u = c.toDataURL('image/png');
+    if (u.slice(u.indexOf(',') + 1).length <= FAVICON_MAKS) return u;
+  }
+  throw new Error('Gambar ini terlalu ramai untuk favicon. Pakai gambar yang lebih sederhana.');
+}
+/** Gambar yang tidak persegi dimuat utuh di tengah, sisanya transparan. */
+async function siapkanFavicon(f) {
+  const g = await muatGambar(await siapkanLogo(f)), k = FAVICON_SISI / Math.max(g.naturalWidth, g.naturalHeight), l = g.naturalWidth * k, t = g.naturalHeight * k;
+  return potongFavicon(c => { const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(g, (FAVICON_SISI - l) / 2, (FAVICON_SISI - t) / 2, l, t); });
+}
+/** Tiruan tab browser pada ukuran aslinya, di tema terang dan gelap. */
+const contohTab = (gambar, gelap) => `<div class="flex items-center gap-4 rounded-kontrol border border-garis p-3 ${gelap ? 'bg-slate-800 text-white' : 'bg-white'}"><span class="flex min-w-0 flex-1 items-center gap-2 text-xs"><img src="${esc(gambar)}" width="16" height="16" class="h-4 w-4 max-w-none shrink-0" alt="Favicon 16 piksel"><span class="truncate">SISBARINTAK</span></span><img src="${esc(gambar)}" width="32" height="32" class="h-8 w-8 max-w-none shrink-0" alt="Favicon 32 piksel"></div>`;
+function panelFavicon(el) {
+  let baru = '';
+  el.innerHTML = `<form class="kaca space-y-4 p-5" id="formFavicon" novalidate><div><h2>Favicon</h2><p class="mt-1 text-redup">Ikon kecil di tab browser, berlaku untuk semua pengguna. Ikon aplikasi di layar HP tidak ikut berubah.</p></div>${kotakGalat}
+    <div><p class="label">Pratinjau ukuran asli, 16 dan 32 piksel</p><div class="grid gap-3 sm:grid-cols-2" id="pratinjauFavicon"></div></div>
+    <div><div class="flex flex-wrap gap-2"><label class="tombol garis cursor-pointer focus-within:outline focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-zamrud">${ikon('upload')}Pilih gambar<input type="file" class="sr-only" id="fileFavicon" accept="image/png,image/jpeg,image/svg+xml,.svg"></label><button type="button" class="tombol garis" id="faviconLogo">${ikon('crop')}Pakai dari logo</button></div><p class="bantu">PNG, JPG, atau SVG. Paling jelas gambar persegi yang sederhana, tanpa tulisan.</p></div>
+    <div class="flex flex-wrap gap-2"><button class="tombol utama" type="submit">Simpan</button>${S.favicon ? `<button type="button" class="tombol merah" id="faviconBawaan">${ikon('rotate-ccw')}Kembalikan ke bawaan</button>` : ''}</div></form>`;
+  const form = $('form', el), galat = $('[data-galat]', form);
+  const lukis = () => { const g = baru || S.favicon?.gambar || FAVICON_BAWAAN; $('#pratinjauFavicon', el).innerHTML = contohTab(g) + contohTab(g, true); $('[type=submit]', form).disabled = !baru; };
+  const gagal = pesan => { galat.textContent = pesan; galat.hidden = false; };
+  lukis();
+  $('#fileFavicon', el).addEventListener('change', async e => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    galat.hidden = true;
+    try { baru = await siapkanFavicon(f); if (el.isConnected) lukis(); } catch (z) { gagal(z.message); }
+  });
+  $('#faviconLogo', el).addEventListener('click', async () => {
+    galat.hidden = true;
+    if (!S.logo) return gagal('Logo lembaga belum dipasang. Simpan logo dulu, atau pilih gambar.');
+    const g = await muatGambar(S.logo.gambar).catch(() => null);
+    if (!g) return gagal('Logo tidak bisa dibaca. Pilih gambar saja.');
+    const d = bukaDialog('Pakai dari logo', `<p class="mb-4 text-redup">Pilih bagian lambangnya saja, karena tulisan tidak terbaca di ukuran sekecil itu.</p>${isiBingkai('rounded-kontrol bg-slate-200', 'favicon')}<button type="button" class="tombol utama mt-4 w-full" data-pakai>Pakai bagian ini</button>`, 'kecil');
+    const bingkai = bingkaiFoto(g, $('canvas', d), $('[data-zum]', d), '');
+    $('[data-pakai]', d).addEventListener('click', () => { d.close(); try { baru = potongFavicon(bingkai); lukis(); } catch (z) { gagal(z.message); } });
+  });
+  const selesai = (r, gambar) => {
+    toast(r.message);
+    if (!S.boot) return;
+    S.boot.app.favicon = r.data.versi; Simpan.taruh('boot', S.boot);
+    pakaiFavicon({ versi: r.data.versi, gambar });
+    if (el.isConnected) panelFavicon(el);
+  };
+  pasangForm(form, 'Menyimpan...', async () => {
+    const gambar = baru, r = await api('favicon.simpan', { isi: gambar.slice(gambar.indexOf(',') + 1) }, { tulis: true });
+    return { ...r, gambar };
+  }, r => selesai(r, r.gambar));
+  $('#faviconBawaan', el)?.addEventListener('click', async e => {
+    const b = e.currentTarget;
+    if (!await tanya('Kembalikan favicon bawaan?', 'Ikon tab kembali ke gambar bawaan SISBARINTAK di semua perangkat.', 'Kembalikan', true)) return;
+    const r = await sibuk(b, 'Memproses...', () => api('favicon.hapus', {}, { tulis: true }));
     if (r?.success) selesai(r); else if (r) toast(r.message, 'gagal');
   });
 }

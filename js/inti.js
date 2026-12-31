@@ -16,15 +16,29 @@ const $ = (s, akar = document) => akar.querySelector(s);
 const AWALAN = 'sb1:';
 const Simpan = {
   ambil(k) { try { return JSON.parse(localStorage.getItem(AWALAN + k)); } catch { return null; } },
-  taruh(k, v) { try { localStorage.setItem(AWALAN + k, JSON.stringify(v)); } catch { /* penuh atau diblokir: aplikasi tetap jalan tanpa cache */ } },
+  taruh(k, v) {
+    const isi = JSON.stringify(v);
+    try { localStorage.setItem(AWALAN + k, isi); } catch {
+      // Penuh: foto profil mengalah lebih dulu, supaya isian survei dan sesi tetap tersimpan. Foto bisa diambil lagi dari server.
+      if (k.startsWith('foto:') || !this.kunciFoto().length) return;
+      this.kunciFoto().forEach(id => this.hapus('foto:' + id));
+      try { localStorage.setItem(AWALAN + k, isi); } catch { /* tetap penuh atau diblokir: aplikasi tetap jalan tanpa cache */ }
+    }
+  },
+  /** ID akun yang fotonya tersimpan di perangkat ini. */
+  kunciFoto() { const p = AWALAN + 'foto:'; try { return Object.keys(localStorage).filter(k => k.startsWith(p)).map(k => k.slice(p.length)); } catch { return []; } },
   hapus(k) { try { localStorage.removeItem(AWALAN + k); } catch { /* diblokir */ } },
   // Isian survei yang belum terkirim ('kerja:') tidak ikut dihapus, supaya sesi yang habis di lapangan tidak menghilangkan pekerjaan.
-  // Logo juga tetap ada karena dipakai halaman masuk dan bukan data pribadi.
-  bersihkan() { try { Object.keys(localStorage).filter(k => k.startsWith(AWALAN) && k !== AWALAN + 'idTerakhir' && k !== AWALAN + 'logo' && !k.startsWith(AWALAN + 'kerja:')).forEach(k => localStorage.removeItem(k)); } catch { /* diblokir */ } }
+  // Logo dan favicon juga tetap ada karena dipakai halaman masuk dan bukan data pribadi.
+  bersihkan() { try { Object.keys(localStorage).filter(k => k.startsWith(AWALAN) && k !== AWALAN + 'idTerakhir' && k !== AWALAN + 'logo' && k !== AWALAN + 'favicon' && !k.startsWith(AWALAN + 'kerja:')).forEach(k => localStorage.removeItem(k)); } catch { /* diblokir */ } }
 };
 
 // ---------- Keadaan aplikasi ----------
-const S = { token: Simpan.ambil('token') || '', boot: Simpan.ambil('boot'), bootPada: 0, logo: Simpan.ambil('logo') };
+const S = { token: Simpan.ambil('token') || '', boot: Simpan.ambil('boot'), bootPada: 0, logo: Simpan.ambil('logo'), favicon: Simpan.ambil('favicon') };
+// Ikon tab dipasang dari perangkat sebelum bagian lain berjalan, jadi tidak menunggu server.
+const FAVICON_BAWAAN = $('link[rel="icon"]').getAttribute('href');
+const pasangFavicon = () => { const tag = $('link[rel="icon"]'), alamat = S.favicon?.gambar || FAVICON_BAWAAN; if (tag.getAttribute('href') !== alamat) tag.setAttribute('href', alamat); };
+pasangFavicon();
 const punyaIzin = i => !!S.boot && S.boot.izin.includes(i);
 const namaPeran = kode => (S.boot?.peran.find(p => p.kode === kode) || {}).nama || kode;
 function mulaiSesi(d) {
@@ -34,10 +48,11 @@ function mulaiSesi(d) {
   Simpan.taruh('idTerakhir', d.boot.akun.id);
   terapkanBoot(d.boot);
 }
-function terapkanBoot(b) { S.boot = b; S.bootPada = Date.now(); Simpan.taruh('boot', b); segarkanLogo(b.app.logo || ''); }
+function terapkanBoot(b) { S.boot = b; S.bootPada = Date.now(); Simpan.taruh('boot', b); segarkanLogo(b.app.logo || '', b.app.favicon || ''); segarkanFoto(); }
 function akhiriSesi(pesan) {
   S.token = ''; S.boot = null;
   Simpan.bersihkan();
+  [...FOTO_AMIL.keys()].forEach(lepasFoto);
   document.querySelectorAll('dialog').forEach(d => d.close());
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   gambar();
@@ -87,15 +102,25 @@ async function api(action, data = {}, { tulis = false, lama = false } = {}) {
   return r;
 }
 
-// ---------- Logo lembaga ----------
+// ---------- Logo lembaga dan favicon ----------
 let urutLogo = 0;
-/** Mengambil gambar logo hanya bila versinya berbeda. Tanpa versi (halaman masuk), server yang membandingkan. */
-async function segarkanLogo(versi) {
-  const punya = S.logo?.versi || '';
-  if (versi === punya) return;
-  if (versi === '') return pakaiLogo(null);
-  const giliran = ++urutLogo, r = await api('logo.ambil', { versi: punya });
-  if (r.success && !r.data.sama && giliran === urutLogo) pakaiLogo(r.data);
+/** Mengambil gambar logo dan favicon dalam satu permintaan, hanya bila versinya berbeda. Tanpa versi (halaman masuk), server yang membandingkan. */
+async function segarkanLogo(versi, favicon) {
+  if (versi === '' && S.logo) pakaiLogo(null);
+  if (favicon === '' && S.favicon) pakaiFavicon(null);
+  const punya = { versi: S.logo?.versi || '', favicon: S.favicon?.versi || '' };
+  if (versi === punya.versi && favicon === punya.favicon) return;
+  const giliran = ++urutLogo, r = await api('logo.ambil', punya);
+  if (!r.success || giliran !== urutLogo) return;
+  if (!r.data.sama) pakaiLogo(r.data);
+  if (r.data.favicon && !r.data.favicon.sama) pakaiFavicon(r.data.favicon);
+}
+/** Menyimpan favicon di perangkat dan langsung mengganti ikon tab. */
+function pakaiFavicon(d) {
+  urutLogo++;
+  S.favicon = d?.versi ? { versi: d.versi, gambar: d.gambar } : null;
+  if (S.favicon) Simpan.taruh('favicon', S.favicon); else Simpan.hapus('favicon');
+  pasangFavicon();
 }
 /** Menyimpan logo di perangkat lalu mengganti yang sedang tampil. Isian yang sedang diketik tidak disentuh. */
 function pakaiLogo(d) {

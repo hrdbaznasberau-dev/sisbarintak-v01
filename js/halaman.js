@@ -73,7 +73,7 @@ function gambar(latar) {
           <span class="md:hidden">${merek('h-10 w-10', 'h-10 max-w-[7rem]')}</span>
           <div class="min-w-0 flex-1"><p class="truncate font-judul font-semibold">Halo, ${esc(a.nama)}</p><p class="truncate text-xs text-redup">${esc(a.namaPeran)}</p></div>
           <button type="button" class="relative grid h-11 w-11 shrink-0 place-items-center rounded-full border border-garis bg-white/80 text-zamrud-hutan" data-aksi="notifikasi" aria-label="Notifikasi">${ikon('bell')}<span id="lencanaNotif"></span></button>
-          <a href="#/profil" class="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-zamrud-tua to-zamrud-hutan font-judul text-sm font-bold text-white" aria-label="Buka profil">${inisial(a.nama)}</a>
+          <a href="#/profil" class="shrink-0 rounded-full" aria-label="Buka profil">${avatar(a.id, a.nama, 'h-11 w-11 bg-gradient-to-br from-zamrud-tua to-zamrud-hutan font-judul text-sm font-bold text-white')}</a>
         </div>
         ${S.boot.app.contoh ? '<p id="modeContoh" class="bg-krem px-4 py-1.5 text-center text-xs font-semibold text-amber-900">Mode contoh. Isian di sini hanya untuk latihan dan akan dihapus.</p>' : ''}
         <p id="luring" class="bg-krem px-4 py-1.5 text-center text-xs font-medium text-amber-900" ${navigator.onLine === false ? '' : 'hidden'}>Tidak ada internet. Data yang tampil adalah data terakhir.</p>
@@ -94,11 +94,12 @@ function gambar(latar) {
   document.title = HALAMAN[kini].nama + ' · SISBARINTAK';
   HALAMAN[kini].buka($('#isi'), rute().param);
 }
+/** Foto tidak dihitung sebagai perubahan, karena avatar diperbarui sendiri oleh segarkanFoto(). */
 async function segarkanBoot(paksa) {
   if (!S.token || (!paksa && Date.now() - S.bootPada < 30000)) return;
   const token = S.token, r = await api('boot');
   if (!r.success || token !== S.token) return;
-  const ringkas = b => JSON.stringify({ ...b, app: [!!b.app.contoh, b.app.logo || ''] }), beda = ringkas(r.data) !== ringkas(S.boot);
+  const ringkas = b => JSON.stringify({ ...b, foto: 0, app: [!!b.app.contoh, b.app.logo || ''] }), beda = ringkas(r.data) !== ringkas(S.boot);
   terapkanBoot(r.data);
   if (beda) gambar(true);
 }
@@ -152,11 +153,11 @@ function layarWajibGanti(akar) {
 // ============================================================
 // BERANDA
 // ============================================================
-const NAMA_AKSI = { MASUK: 'masuk', KELUAR: 'keluar', GAGAL_MASUK: 'gagal masuk (sandi salah)', GANTI_SANDI: 'mengganti sandi', KELUAR_SEMUA: 'keluar dari semua perangkat',
+const NAMA_AKSI = { MASUK: 'masuk', KELUAR: 'keluar', GAGAL_MASUK: 'gagal masuk (sandi salah)', GANTI_SANDI: 'mengganti sandi', KELUAR_SEMUA: 'keluar dari semua perangkat', GANTI_FOTO: 'mengganti foto profil', HAPUS_FOTO: 'menghapus foto profil',
   BUAT_AKUN: 'membuat akun', UBAH_AKUN: 'mengubah akun', AKTIFKAN_AKUN: 'mengaktifkan akun', NONAKTIFKAN_AKUN: 'menonaktifkan akun', RESET_SANDI: 'mereset sandi',
   AJUKAN_AKUN: 'mengajukan akun', SETUJUI_AKUN: 'menyetujui pengajuan', TOLAK_AKUN: 'menolak pengajuan', UBAH_HAK_AKSES: 'mengubah hak akses', PULIHKAN_AKUN: 'memulihkan akun',
   BUAT_PROGRAM: 'menambah program', UBAH_PROGRAM: 'mengubah program', UBAH_MUSTAHIQ: 'memperbarui data mustahiq', KIRIM_PENGAJUAN: 'mengirim pengajuan', UBAH_PENGAJUAN: 'mengubah pengajuan', HAPUS_DRAF: 'menghapus draf',
-  TAMBAH_BERKAS: 'menambah berkas', HAPUS_BERKAS: 'menghapus berkas', BUKA_BERKAS: 'membuka berkas', DISPOSISI: 'mendisposisikan', TOLAK_BERKAS: 'menolak berkas', UBAH_PENGATURAN_WA: 'mengubah pengaturan WhatsApp', UBAH_LOGO: 'mengganti logo', HAPUS_LOGO: 'mengembalikan logo bawaan', KIRIM_ULANG_WA: 'mengirim ulang WhatsApp',
+  TAMBAH_BERKAS: 'menambah berkas', HAPUS_BERKAS: 'menghapus berkas', BUKA_BERKAS: 'membuka berkas', DISPOSISI: 'mendisposisikan', TOLAK_BERKAS: 'menolak berkas', UBAH_PENGATURAN_WA: 'mengubah pengaturan WhatsApp', UBAH_LOGO: 'mengganti logo', HAPUS_LOGO: 'mengembalikan logo bawaan', UBAH_FAVICON: 'mengganti favicon', HAPUS_FAVICON: 'mengembalikan favicon bawaan', KIRIM_ULANG_WA: 'mengirim ulang WhatsApp',
   MULAI_SURVEI: 'memulai survei', SURVEI_DITOLAK: 'mencatat mustahiq tidak bersedia disurvei', SELESAI_SURVEI: 'menyelesaikan survei', TUGASKAN_SURVEI: 'menunjuk surveyor', ULANG_SURVEI: 'meminta survei diulang', KIRIM_PLENO: 'mengirim ke pleno', UNDUH_LAPORAN: 'mengunduh laporan survei',
   PLENO_DIBANTU: 'memutuskan dibantu', PLENO_DITOLAK: 'memutuskan ditolak', AMBIL_PPD: 'mengambil tugas PPD', LEPAS_PPD: 'melepas tugas PPD', SERAH_PPD: 'menyerahkan PPD ke Bidang 3', TERIMA_PPD: 'menerima PPD', CAIRKAN: 'menandai dicairkan',
   UBAH_JALUR: 'mengganti cara penyaluran', AMBIL_ANTAR: 'mengambil tugas antar', ANTAR_SELESAI: 'mengantar bantuan', AMBIL_SELESAI: 'menyerahkan bantuan di kantor',
@@ -165,6 +166,9 @@ const NAMA_AKSI = { MASUK: 'masuk', KELUAR: 'keluar', GAGAL_MASUK: 'gagal masuk 
   UBAH_KARYAWAN: 'mengubah data karyawan', CATAT_PELANGGARAN: 'mencatat pelanggaran', CABUT_PELANGGARAN: 'mencabut catatan pelanggaran', KAS_SIANG: 'mencatat pengumpulan tengah hari', KAS_TUTUP: 'menutup pengumpulan harian', KAS_SUSULAN: 'mencatat uang masuk susulan', KAS_BUKA_KUNCI: 'membuka kunci pengumpulan',
   TAMBAH_KONTAK: 'menambah kontak', UBAH_KONTAK: 'mengubah kontak', HAPUS_KONTAK: 'menghapus kontak', IMPOR_KONTAK: 'mengimpor kontak', GABUNG_KONTAK: 'menggabung kontak', EKSPOR_KONTAK: 'mengunduh kontak', BUAT_BLAST: 'mengirim blast WhatsApp', HENTIKAN_BLAST: 'menghentikan blast WhatsApp',
   ATUR_AI: 'mengubah pengaturan AI', KUNCI_AI: 'mengubah kunci AI', AI_RINGKAS: 'membuat ringkasan AI', AI_LAPORAN: 'merapikan laporan dengan AI', AI_TANYA: 'bertanya data lewat AI' };
+
+/** Avatar di daftar aktivitas. Gagal masuk tetap ditandai merah walau amilnya punya foto. */
+const avatarAksi = (id, l) => avatar(id, l.nama, `h-9 w-9 ${l.aksi === 'GAGAL_MASUK' ? 'bg-red-100 text-red-800 ring-2 ring-red-600' : 'bg-mint text-zamrud-hutan'} text-xs font-bold`);
 
 function kartuAngka(ik, warna, label, angka, ket) {
   return `<div class="kaca p-4 md:p-5"><span class="mb-3 grid h-10 w-10 place-items-center rounded-full ${warna}">${ikon(ik)}</span><p class="text-[13px] font-medium text-redup">${label}</p><p class="font-judul text-3xl font-bold tabular-nums">${angka}</p><p class="mt-0.5 text-xs text-redup">${ket}</p></div>`;
@@ -212,7 +216,7 @@ function halamanBeranda(el, param) {
   if (punyaIzin('survei.isi') || punyaIzin('salur.kerjakan')) return berandaPelaksana(el, param);
   const d = S.boot.dasbor, b = d.berkas, berkas = b && punyaIzin('pengajuan.lihat'), tombol = kelolaTugas() ? `<button type="button" class="tombol garis" data-aksi="buatAcara">${ikon('plus')}Rilis acara</button><button type="button" class="tombol utama" data-aksi="buatTugas">${ikon('plus')}Buat tugas</button>` : punyaIzin('pengajuan.input') ? `<a class="tombol utama" href="#/input">${ikon('plus')}Pengajuan baru</a>` : '';
   const kiri = [berkas && `<section class="kaca p-5"><div class="mb-1 flex items-center justify-between gap-3"><h2>${b.giliran ? 'Menunggu Anda' : 'Berkas terbaru'}</h2><a class="tombol polos -mr-2" href="#/berkas">Lihat semua</a></div><div id="terbaru">${kerangka(2)}</div></section>`, d.tugas?.length || !kelolaTugas() ? kartuTugasSaya(d) : '', d.bulanan && `<section class="kaca min-w-0 p-5"><h2>Mustahiq per bulan</h2><p class="mb-3 text-[13px] text-redup">Orang yang menerima bantuan, 6 bulan terakhir</p><div data-bulanan></div></section>`];
-  const kanan = [kelolaTugas() && d.proker ? kartuTelat(d.proker) : '', d.proker && kartuProker(d.proker), kartuAcara(d), d.aktivitas && `<section class="kaca p-5"><div class="mb-1 flex items-center justify-between gap-3"><h2>Aktivitas terbaru</h2><a class="tombol polos -mr-2" href="#/aktivitas">Lihat semua</a></div>${d.aktivitas.length ? `<ul class="divide-y divide-garis">${d.aktivitas.slice(0, 6).map(l => `<li class="flex items-start gap-3 py-3"><span class="grid h-9 w-9 shrink-0 place-items-center rounded-full ${l.aksi === 'GAGAL_MASUK' ? 'bg-red-100 text-red-800' : 'bg-mint text-zamrud-hutan'} text-xs font-bold">${inisial(l.nama)}</span>
+  const kanan = [kelolaTugas() && d.proker ? kartuTelat(d.proker) : '', d.proker && kartuProker(d.proker), kartuAcara(d), d.aktivitas && `<section class="kaca p-5"><div class="mb-1 flex items-center justify-between gap-3"><h2>Aktivitas terbaru</h2><a class="tombol polos -mr-2" href="#/aktivitas">Lihat semua</a></div>${d.aktivitas.length ? `<ul class="divide-y divide-garis">${d.aktivitas.slice(0, 6).map(l => `<li class="flex items-start gap-3 py-3">${avatarAksi(l.akun, l)}
         <div class="min-w-0 flex-1"><p class="break-words"><b class="font-semibold">${esc(l.nama)}</b> ${esc(NAMA_AKSI[l.aksi] || l.aksi)}${l.objek ? ` <span class="text-redup">(${esc(l.objek)})</span>` : ''}</p><p class="text-xs text-redup">${waktu(l.waktu)}</p></div></li>`).join('')}</ul>` : kosong('clock', 'Belum ada aktivitas', 'Aktivitas amil di sistem akan tercatat di sini.')}</section>`];
   // Ketua dan Waka membaca progres dulu, SPV SDM menindak yang telat dulu.
   const [a, z] = kelolaTugas() ? [kanan, kiri] : [kiri, kanan];
@@ -274,11 +278,11 @@ function gambarDaftarAkun(el, semua) {
   const q = TAMPIL_AKUN.cari.trim().toLowerCase(), hasil = semua.filter(a => (!TAMPIL_AKUN.peran || a.peran === TAMPIL_AKUN.peran) && (!q || (a.nama + ' ' + a.id).toLowerCase().includes(q)));
   if (!hasil.length) { el.innerHTML = kosong('search', 'Tidak ada yang cocok', 'Coba kata lain atau pilih semua peran.'); return; }
   el.innerHTML = `<p class="py-2 text-[13px] text-redup">${hasil.length} akun</p><ul class="divide-y divide-garis">${hasil.map(a => `<li class="flex flex-col gap-3 py-4 lg:flex-row lg:items-center">
-    <div class="flex min-w-0 flex-1 items-center gap-3"><span class="grid h-11 w-11 shrink-0 place-items-center rounded-full ${a.aktif ? 'bg-mint text-zamrud-hutan' : 'bg-slate-100 text-slate-600'} font-judul font-bold">${inisial(a.nama)}</span>
+    <div class="flex min-w-0 flex-1 items-center gap-3">${avatar(a.id, a.nama, `h-11 w-11 ${a.aktif ? 'bg-mint text-zamrud-hutan' : 'bg-slate-100 text-slate-600'} font-judul font-bold`)}
       <div class="min-w-0"><p class="flex flex-wrap items-center gap-2"><b class="break-words font-semibold">${esc(a.nama)}</b>${a.aktif ? '' : '<span class="pil pil-abu">Nonaktif</span>'}${a.aktif && a.wajibGanti ? '<span class="pil pil-emas">Sandi sementara</span>' : ''}</p>
       <p class="text-[13px] text-redup"><b class="font-semibold text-tinta">${esc(a.id)}</b> · ${esc(namaPeran(a.peran))}</p><p class="text-xs text-redup">${a.terakhirMasuk ? 'Terakhir masuk ' + waktu(a.terakhirMasuk) : 'Belum pernah masuk'}</p></div></div>
     ${a.id === S.boot.akun.id ? '<span class="pil pil-hijau self-start lg:self-center">Akun Anda</span>' : a.peran === 'ADMIN' && !punyaIzin('peran.kelola') ? '' : `<div class="flex flex-wrap gap-2"><button type="button" class="tombol garis flex-1" data-aksi="ubahAkun" data-id="${esc(a.id)}">Ubah</button><button type="button" class="tombol garis flex-1 whitespace-nowrap" data-aksi="resetSandi" data-id="${esc(a.id)}">Reset sandi</button>
-      <button type="button" class="tombol ${a.aktif ? 'merah' : 'garis'} flex-1" data-aksi="statusAkun" data-id="${esc(a.id)}">${a.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button></div>`}</li>`).join('')}</ul>`;
+      <button type="button" class="tombol ${a.aktif ? 'merah' : 'garis'} flex-1" data-aksi="statusAkun" data-id="${esc(a.id)}">${a.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button><button type="button" class="tombol merah flex-1 whitespace-nowrap" data-aksi="hapusFotoAkun" data-id="${esc(a.id)}" data-punya-foto="${esc(a.id)}" ${punyaFoto(a.id) ? '' : 'hidden'}>Hapus foto</button></div>`}</li>`).join('')}</ul>`;
 }
 /** Tempelkan hasil dari server ke cache, tanpa memuat ulang seluruh daftar. */
 function sisipkan(kunci, baru, diDepan) {
@@ -350,7 +354,8 @@ function halamanHakAkses(el) {
 function halamanProfil(el) {
   const a = S.boot.akun;
   el.innerHTML = `<h1 class="mb-5">Profil</h1><div class="grid items-start gap-5 lg:grid-cols-2">
-    <section class="kaca p-5"><div class="flex items-center gap-4"><span class="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-gradient-to-br from-zamrud-tua to-zamrud-hutan font-judul text-xl font-bold text-white">${inisial(a.nama)}</span><div class="min-w-0"><h2 class="break-words">${esc(a.nama)}</h2><p class="text-redup">${esc(a.namaPeran)}</p></div></div>
+    <section class="kaca p-5"><div class="flex items-center gap-4">${avatar(a.id, a.nama, 'h-20 w-20 bg-gradient-to-br from-zamrud-tua to-zamrud-hutan font-judul text-2xl font-bold text-white')}<div class="min-w-0"><h2 class="break-words">${esc(a.nama)}</h2><p class="text-redup">${esc(a.namaPeran)}</p></div></div>
+      <div class="mt-4 flex flex-wrap gap-2"><button type="button" class="tombol garis" data-aksi="gantiFoto">${ikon('camera')}Ganti foto</button><button type="button" class="tombol merah" data-aksi="hapusFoto" data-punya-foto="${esc(a.id)}" ${punyaFoto(a.id) ? '' : 'hidden'}>${ikon('trash-2')}Hapus foto</button></div>
       <dl class="mt-5 divide-y divide-garis">${[['ID akun', a.id], ['Bidang', a.bidang], ['Sesi berlaku sampai', waktu(new Date(a.sampai).toISOString())]].map(x => `<div class="flex justify-between gap-4 py-3"><dt class="text-redup">${x[0]}</dt><dd class="text-right font-semibold">${esc(x[1])}</dd></div>`).join('')}</dl>
       <p class="mt-3 rounded-kontrol bg-mint p-3 text-[13px] text-zamrud-hutan">Aktivitas Anda di sistem ini tercatat untuk kebutuhan laporan kinerja.</p>
       <div class="mt-4 grid gap-2">${terpasang() ? '' : `<button type="button" class="tombol garis" data-aksi="pasang">${ikon('download')}Pasang di layar utama</button>`}<button type="button" class="tombol garis" data-aksi="keluar">${ikon('log-out')}Keluar</button><button type="button" class="tombol merah" data-aksi="keluarSemua">Keluar dari semua perangkat</button></div></section>
@@ -370,6 +375,7 @@ const AKSI = {
   ...AKSI_KINERJA,
   ...AKSI_KONTAK,
   ...AKSI_AI,
+  ...AKSI_FOTO,
   notifikasi: bukaNotifikasi,
   tabPengaturan(b) { TAB_PENGATURAN.kini = b.dataset.tab; gambar(); },
   muatUlang: () => gambar(),

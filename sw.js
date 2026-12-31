@@ -1,8 +1,8 @@
 // Service worker: tampilan aplikasi disimpan di perangkat supaya terbuka seketika.
 // Data dari server TIDAK pernah disimpan di sini.
-const VERSI = '6613b73b3d'; // diisi otomatis oleh alat/build.js
+const VERSI = '1947b2a828'; // diisi otomatis oleh alat/build.js
 const CACHE = 'sisbarintak-' + VERSI;
-const BERKAS = ['./', './css/app.css', './js/config.js', './js/ikon.js', './js/inti.js', './js/berkas.js', './js/soal.js', './js/survei.js', './js/salur.js', './js/tugas.js', './js/kinerja.js', './js/pantau.js', './js/kontak.js', './js/ai.js', './js/pengaturan.js', './js/halaman.js',
+const BERKAS = ['./', './css/app.css', './js/config.js', './js/ikon.js', './js/inti.js', './js/foto.js', './js/berkas.js', './js/soal.js', './js/survei.js', './js/salur.js', './js/tugas.js', './js/kinerja.js', './js/pantau.js', './js/kontak.js', './js/ai.js', './js/pengaturan.js', './js/halaman.js',
   './fonts/inter.woff2', './fonts/jakarta.woff2', './manifest.webmanifest', './ikon/ikon-192.png'];
 
 self.addEventListener('install', e => {
